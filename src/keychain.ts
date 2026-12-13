@@ -178,6 +178,10 @@ function buildWindowsPsScript(action: "read" | "write" | "delete"): string {
   return `${base.join("\n")}\n`;
 }
 
+function encodePowerShellScript(script: string): string {
+  return Buffer.from(script, "utf16le").toString("base64");
+}
+
 export interface KeychainOptions {
   platform?: NodeJS.Platform;
   runner?: CommandRunner;
@@ -202,9 +206,15 @@ export async function readKeychainSecret(
   if (platform === "win32") {
     const res = await runner(
       "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-"],
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-EncodedCommand",
+        encodePowerShellScript(buildWindowsPsScript("read")),
+      ],
       {
-        stdin: buildWindowsPsScript("read"),
         env: { ...process.env, ICOUNT_CRED_TARGET: safeTarget },
       },
     );
@@ -262,9 +272,15 @@ export async function writeKeychainSecret(
   if (platform === "win32") {
     const res = await runner(
       "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-"],
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-EncodedCommand",
+        encodePowerShellScript(buildWindowsPsScript("write")),
+      ],
       {
-        stdin: buildWindowsPsScript("write"),
         env: {
           ...process.env,
           ICOUNT_CRED_TARGET: safeTarget,
@@ -317,9 +333,15 @@ export async function deleteKeychainSecret(
   if (platform === "win32") {
     const res = await runner(
       "powershell.exe",
-      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", "-"],
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-EncodedCommand",
+        encodePowerShellScript(buildWindowsPsScript("delete")),
+      ],
       {
-        stdin: buildWindowsPsScript("delete"),
         env: { ...process.env, ICOUNT_CRED_TARGET: safeTarget },
       },
     );

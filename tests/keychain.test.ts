@@ -20,10 +20,15 @@ describe("OS Keychain adapter (Windows / macOS / Linux)", () => {
 
     const mockRunner: CommandRunner = async (cmd, args, opts) => {
       calls.push({ cmd, args, env: opts.env, stdin: opts.stdin });
-      if (opts.stdin?.includes("[WinCredHelper]::Write(")) {
+      const encodedIdx = args.indexOf("-EncodedCommand");
+      const decoded =
+        encodedIdx !== -1 && args[encodedIdx + 1]
+          ? Buffer.from(args[encodedIdx + 1]!, "base64").toString("utf16le")
+          : (opts.stdin ?? "");
+      if (decoded.includes("[WinCredHelper]::Write(")) {
         return { code: 0, stdout: "", stderr: "" };
       }
-      if (opts.stdin?.includes("[WinCredHelper]::Read(")) {
+      if (decoded.includes("[WinCredHelper]::Read(")) {
         return { code: 0, stdout: "synthetic-win-secret", stderr: "" };
       }
       return { code: 0, stdout: "", stderr: "" };
