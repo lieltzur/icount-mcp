@@ -1,0 +1,18 @@
+# Dependencies & build
+node_modules/
+dist/
+dist-test/
+
+# Secrets & local config (NEVER commit tokens or real accounting exports)
+.env
+.env.*
+!.env.example
+*token*.txt
+*.jsonl
+exports/
+
+# OS & editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

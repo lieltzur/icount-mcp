@@ -1,0 +1,42 @@
+{
+  "name": "icount-mcp",
+  "version": "0.1.0",
+  "description": "Open-source Model Context Protocol (MCP) server for the iCount API v3 with read-only-by-default safety, dry-run writes, Israeli ID validation, and audit logging.",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "icount-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
+    "test": "tsc -p tsconfig.test.json && node --test dist-test/tests/*.test.js",
+    "start": "node dist/index.js"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "icount",
+    "accounting",
+    "israel",
+    "invoices",
+    "receipts"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "typescript": "^5.8.3"
+  }
+}
