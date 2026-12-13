@@ -4,7 +4,7 @@ import { registerReadTools } from "./tools/read-tools.js";
 import { registerWriteTools } from "./tools/write-tools.js";
 
 export const SERVER_NAME = "icount-mcp";
-export const SERVER_VERSION = "0.1.0";
+export const SERVER_VERSION = "0.2.0";
 
 export function createICountMcpServer(client: ICountClient): McpServer {
   const server = new McpServer({

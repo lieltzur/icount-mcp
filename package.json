@@ -1,6 +1,6 @@
 {
   "name": "icount-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Open-source Model Context Protocol (MCP) server for the iCount API v3 with read-only-by-default safety, dry-run writes, Israeli ID validation, and audit logging.",
   "type": "module",
   "main": "dist/index.js",

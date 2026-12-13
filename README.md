@@ -1,12 +1,16 @@
 # icount-mcp
 
-An open-source **Model Context Protocol (MCP)** server for the [iCount API v3](https://www.icount.co.il/) built with **read-only-by-default** safety, dry-run writes, automatic pagination/chunking around iCount API quirks, Israeli ID validation, and append-only JSONL audit logging.
+An open-source **Model Context Protocol (MCP)** server for the [iCount API v3](https://www.icount.co.il/) built with **OS Keychain / Windows Credential Manager** secret storage, **read-only-by-default** safety, dry-run writes, automatic chunking around iCount API quirks, Israeli ID validation, and append-only JSONL audit logging.
 
 > Compatible with **Google Antigravity**, **Claude Desktop**, **Claude Code**, **Cursor**, and any standard MCP stdio client.
 
 ## Features
 
-- **Read-only by default:** Write tools are not even registered unless you explicitly set `ICOUNT_ENABLE_WRITE=true`.
+- **OS Keychain secret storage (no plaintext token on disk):**
+  - Native support for **Windows Credential Manager** (`advapi32.dll` via DPAPI), **macOS Keychain** (`security`), and **Linux Secret Service** (`secret-tool`) with zero native addon builds.
+  - Built-in CLI (`icount-mcp token set / status / delete`) with hidden input or file migration (`--from-file`).
+  - Automatic cache refresh on `401` so rotating iCount's 30-day API token takes effect immediately without restarting your MCP client.
+- **Read-only by default:** Write tools are not registered unless you explicitly set `ICOUNT_ENABLE_WRITE=true`.
 - **Hard allowlist:** Only 10 read endpoints and 4 write endpoints are permitted. Destructive/cancel/delete endpoints are never exposed.
 - **Built-in iCount v3 ergonomics:**
   - `icount_client_search` fetches `client/get_list` and filters locally by name, Israeli ID / VAT ID, email, phone, or free-text query (working around iCount's `client/get_list` ignoring search parameters).
@@ -16,7 +20,6 @@ An open-source **Model Context Protocol (MCP)** server for the [iCount API v3](h
   - `icount_client_create` & `icount_client_update` validate 9-digit Israeli ID / H.P. / Amuta check digits by default.
   - `icount_doc_create` requires a unique `sanity_string` idempotency key to prevent accidental duplicate fiscal documents.
   - Optional append-only JSONL audit log (`ICOUNT_WRITE_LOG_PATH`) that records every executed write without ever logging API tokens.
-- **Zero-restart token rotation:** When configured with `ICOUNT_API_TOKEN_FILE`, the Bearer token is read dynamically on each request — rotating iCount's 30-day API token works immediately without restarting your MCP client.
 
 ## Tools
 
@@ -51,18 +54,32 @@ An open-source **Model Context Protocol (MCP)** server for the [iCount API v3](h
 Requirements: **Node.js >= 20**
 
 ```bash
-git clone https://github.com/<your-username>/icount-mcp.git
+git clone https://github.com/lieltzur/icount-mcp.git
 cd icount-mcp
 npm install
 npm run build
 npm test
 ```
 
-### 2. Configure Your iCount API Token
+### 2. Store Your iCount API Token Securely (Recommended)
 
-Generate an API v3 token inside your iCount account settings and save it in a local file outside any Git repository (e.g. `C:\secrets\icount_token.txt` or `~/.secrets/icount_token.txt`), or pass it via `ICOUNT_API_TOKEN`.
+Generate an API v3 token inside your iCount account settings, then store it in your OS Keychain (**Windows Credential Manager**, macOS Keychain, or Linux Secret Service):
 
-> **Security Note:** Never commit API tokens, `.env` files, or accounting exports containing real customer data to Git.
+```bash
+# Interactive prompt (token input is hidden)
+node dist/index.js token set --target icount-mcp
+
+# Or migrate from an existing local token file (then delete the plaintext file!)
+node dist/index.js token set --target icount-mcp --from-file /path/to/icount_token.txt
+
+# Verify status (never prints the token value)
+node dist/index.js token status --target icount-mcp
+
+# Remove token from keychain
+node dist/index.js token delete --target icount-mcp
+```
+
+> **Rotating every 30 days:** Just re-run `node dist/index.js token set --target icount-mcp`. You do not need to restart your MCP client.
 
 ### 3. Connect to Your MCP Client
 
@@ -75,7 +92,7 @@ Generate an API v3 token inside your iCount account settings and save it in a lo
       "command": "node",
       "args": ["/absolute/path/to/icount-mcp/dist/index.js"],
       "env": {
-        "ICOUNT_API_TOKEN_FILE": "/absolute/path/to/icount_token.txt",
+        "ICOUNT_KEYCHAIN_TARGET": "icount-mcp",
         "ICOUNT_ENABLE_WRITE": "false",
         "ICOUNT_WRITE_LOG_PATH": "/absolute/path/to/icount_write_log.jsonl"
       }
@@ -94,8 +111,9 @@ To enable the 4 guarded write tools, change `"ICOUNT_ENABLE_WRITE"` to `"true"`.
 
 | Variable | Required | Default | Description |
 | :--- | :---: | :--- | :--- |
-| `ICOUNT_API_TOKEN_FILE` | One of these | — | Path to a file containing the iCount API Bearer token (read dynamically per request) |
-| `ICOUNT_API_TOKEN` | One of these | — | Direct iCount API Bearer token (fallback if `ICOUNT_API_TOKEN_FILE` is not set) |
+| `ICOUNT_KEYCHAIN_TARGET` | Recommended | — | OS Keychain / Windows Credential Manager target name (highest priority) |
+| `ICOUNT_API_TOKEN_FILE` | Alternative | — | Path to a local file containing the iCount API Bearer token (read dynamically per request) |
+| `ICOUNT_API_TOKEN` | Fallback | — | Direct iCount API Bearer token |
 | `ICOUNT_ENABLE_WRITE` | No | `false` | Set to `"true"` to register the 4 guarded write tools |
 | `ICOUNT_WRITE_LOG_PATH` | No | — | File path for append-only JSONL write audit log |
 | `ICOUNT_API_BASE_URL` | No | `https://api.icount.co.il/api/v3.php/` | Override iCount API v3 base URL |

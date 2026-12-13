@@ -1,10 +1,12 @@
 import { readFile } from "node:fs/promises";
+import { type KeychainOptions, readKeychainSecret } from "./keychain.js";
 
 export const DEFAULT_BASE_URL = "https://api.icount.co.il/api/v3.php/";
 export const DEFAULT_TIMEOUT_MS = 60_000;
 
 export interface ICountConfig {
   baseUrl: string;
+  keychainTarget?: string;
   tokenFile?: string;
   token?: string;
   enableWrite: boolean;
@@ -25,6 +27,7 @@ function parsePositiveInt(raw: string | undefined, fallback: number): number {
 export function loadConfigFromEnv(
   env: NodeJS.ProcessEnv = process.env,
 ): ICountConfig {
+  const keychainTarget = env.ICOUNT_KEYCHAIN_TARGET?.trim() || undefined;
   const tokenFile = env.ICOUNT_API_TOKEN_FILE?.trim() || undefined;
   const token = env.ICOUNT_API_TOKEN?.trim() || undefined;
   const writeLogPath = env.ICOUNT_WRITE_LOG_PATH?.trim() || undefined;
@@ -36,6 +39,7 @@ export function loadConfigFromEnv(
 
   return {
     baseUrl,
+    keychainTarget,
     tokenFile,
     token,
     enableWrite,
@@ -46,10 +50,25 @@ export function loadConfigFromEnv(
 
 /**
  * Resolves the active iCount API Bearer token.
- * When `tokenFile` is configured, it is read dynamically on every call so
- * 30-day token rotations take effect immediately without restarting the server.
+ * Priority:
+ *  1. `keychainTarget` (OS Keychain / Windows Credential Manager — recommended)
+ *  2. `tokenFile` (read dynamically on every call)
+ *  3. `token` (environment variable fallback)
  */
-export async function resolveApiToken(config: ICountConfig): Promise<string> {
+export async function resolveApiToken(
+  config: ICountConfig,
+  keychainOpts?: KeychainOptions,
+): Promise<string> {
+  if (config.keychainTarget) {
+    const secret = await readKeychainSecret(config.keychainTarget, keychainOpts);
+    if (!secret) {
+      throw new Error(
+        `No iCount API token found in OS keychain for target "${config.keychainTarget}". Run: icount-mcp token set --target "${config.keychainTarget}"`,
+      );
+    }
+    return secret;
+  }
+
   if (config.tokenFile) {
     let raw: string;
     try {
@@ -74,6 +93,6 @@ export async function resolveApiToken(config: ICountConfig): Promise<string> {
   }
 
   throw new Error(
-    "Missing iCount API credentials. Set ICOUNT_API_TOKEN_FILE (recommended) or ICOUNT_API_TOKEN.",
+    "Missing iCount API credentials. Set ICOUNT_KEYCHAIN_TARGET (recommended), ICOUNT_API_TOKEN_FILE, or ICOUNT_API_TOKEN.",
   );
 }
